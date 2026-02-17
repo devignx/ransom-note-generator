@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blackmail Generator</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- html2canvas for downloading -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <!-- Google Fonts -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Bangers&family=Creepster&family=Lobster&family=Orbitron&family=Permanent+Marker&family=Playfair+Display&family=Righteous&family=Rye&family=Special+Elite&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+    </style>
+</head>
+<body class="bg-neutral-900 text-stone-200 font-sans">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- Icons as Inline SVGs (for portability) ---
+        const ScissorsIcon = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" x2="8.12" y1="4" y2="15.88"/><line x1="14.47" x2="20" y1="14.48" y2="20"/><line x1="8.12" x2="12" y1="8.12" y2="12"/></svg>
+        );
+        const RefreshIcon = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+        );
+        const SaveIcon = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        );
+        const TypeIcon = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" x2="15" y1="20" y2="20"/><line x1="12" x2="12" y1="4" y2="20"/></svg>
+        );
+        const EraserIcon = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+        );
+
+        // --- Logic ---
+
+        const FONTS = [
+            'Times New Roman', 'Courier New', 'Arial Black', 'Verdana', 'Georgia', 
+            'Impact', 'Comic Sans MS', 'Trebuchet MS', 'Lucida Console', 'Brush Script MT',
+            'Garamond', 'Palatino', 'Bookman', 'Tahoma', 'American Typewriter', 
+            'Andale Mono', 'Arial Narrow', 'Impact', 'Courier'
+        ];
+
+        const PAPER_TYPES = [
+            { bg: '#fdfbf7', color: '#1a1a1a' }, // Newsprint
+            { bg: '#1a1a1a', color: '#fdfbf7' }, // Inverted
+            { bg: '#ef4444', color: '#ffffff' }, // Red Magazine
+            { bg: '#3b82f6', color: '#ffffff' }, // Blue Magazine
+            { bg: '#eab308', color: '#000000' }, // Yellow Highlight
+            { bg: '#ffffff', color: '#000000' }, // Plain White
+            { bg: '#d1d5db', color: '#1f2937' }, // Grey
+            { bg: '#22c55e', color: '#ffffff' }, // Green
+            { bg: '#a855f7', color: '#ffffff' }, // Purple
+        ];
+
+        const randomRange = (min, max) => Math.random() * (max - min) + min;
+        const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+        const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+        const generateClipPath = () => {
+            const tl = `${randomInt(0, 10)}% ${randomInt(0, 10)}%`;
+            const tr = `${randomInt(90, 100)}% ${randomInt(0, 10)}%`;
+            const br = `${randomInt(90, 100)}% ${randomInt(90, 100)}%`;
+            const bl = `${randomInt(0, 10)}% ${randomInt(90, 100)}%`;
+            return `polygon(${tl}, ${tr}, ${br}, ${bl})`;
+        };
+
+        const generateLetterStyle = () => {
+            const paper = pickRandom(PAPER_TYPES);
+            return {
+                id: Math.random().toString(36).substr(2, 9),
+                fontFamily: pickRandom(FONTS),
+                backgroundColor: paper.bg,
+                color: paper.color,
+                rotation: randomRange(-12, 12),
+                scale: randomRange(0.9, 1.15),
+                clipPath: generateClipPath(),
+                padding: `${randomRange(0.2, 0.6)}rem ${randomRange(0.4, 0.8)}rem`,
+                fontWeight: Math.random() > 0.5 ? 'bold' : 'normal',
+                textTransform: Math.random() > 0.7 ? 'uppercase' : 'none',
+                zIndex: randomInt(1, 10),
+            };
+        };
+
+        const Letter = ({ char, styleData }) => {
+            if (char === ' ') return <div className="w-4 md:w-6 inline-block" />;
+            if (char === '\n') return <div className="basis-full h-4" />;
+
+            return (
+                <div 
+                    className="inline-flex items-center justify-center m-1 md:m-2 relative group transition-transform hover:scale-110 duration-200"
+                    style={{
+                        transform: `rotate(${styleData.rotation}deg) scale(${styleData.scale})`,
+                        zIndex: styleData.zIndex,
+                    }}
+                >
+                    <div 
+                        className="absolute inset-0 bg-black/30 blur-[2px] translate-x-[2px] translate-y-[2px]"
+                        style={{ clipPath: styleData.clipPath }}
+                    />
+                    
+                    <div
+                        className="relative flex items-center justify-center shadow-inner"
+                        style={{
+                            backgroundColor: styleData.backgroundColor,
+                            color: styleData.color,
+                            fontFamily: styleData.fontFamily,
+                            clipPath: styleData.clipPath,
+                            padding: styleData.padding,
+                            minWidth: '1.5rem',
+                        }}
+                    >
+                        <span 
+                            style={{ 
+                                fontSize: '2rem', 
+                                lineHeight: 1,
+                                fontWeight: styleData.fontWeight,
+                                textTransform: styleData.textTransform,
+                                filter: 'contrast(120%)'
+                            }}
+                        >
+                            {char}
+                        </span>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [text, setText] = useState("I KNOW WHAT YOU DID...");
+            const [letterStyles, setLetterStyles] = useState([]);
+            const [isCapturing, setIsCapturing] = useState(false);
+            const captureRef = useRef(null);
+
+            useEffect(() => {
+                setLetterStyles(prev => {
+                    const newStyles = [...prev];
+                    if (text.length > newStyles.length) {
+                        for (let i = newStyles.length; i < text.length; i++) {
+                            newStyles.push(generateLetterStyle());
+                        }
+                    } else if (text.length < newStyles.length) {
+                        return newStyles.slice(0, text.length);
+                    }
+                    return newStyles;
+                });
+            }, [text]);
+
+            const handleRandomize = () => {
+                const newStyles = text.split('').map(() => generateLetterStyle());
+                setLetterStyles(newStyles);
+            };
+
+            const handleDownload = async () => {
+                if (!window.html2canvas || !captureRef.current) return;
+                
+                setIsCapturing(true);
+                try {
+                    const canvas = await window.html2canvas(captureRef.current, {
+                        backgroundColor: null,
+                        scale: 2,
+                        logging: false,
+                        useCORS: true
+                    });
+                    
+                    const image = canvas.toDataURL("image/png");
+                    const link = document.createElement('a');
+                    link.href = image;
+                    link.download = 'my-ransom-note.png';
+                    link.click();
+                } catch (err) {
+                    console.error("Capture failed:", err);
+                    alert("Could not generate image. Browser security may be blocking the script.");
+                }
+                setIsCapturing(false);
+            };
+
+            return (
+                <div className="min-h-screen flex flex-col items-center p-4 md:p-8">
+                    
+                    <header className="w-full max-w-5xl flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+                        <div className="flex items-center gap-3">
+                            <div className="bg-red-600 p-2 transform -rotate-6 shadow-lg clip-polygon">
+                                <div className="text-black w-8 h-8"><ScissorsIcon /></div>
+                            </div>
+                            <h1 className="text-4xl md:text-5xl font-black uppercase tracking-tighter text-stone-100" style={{ fontFamily: 'Impact, sans-serif' }}>
+                                <span className="text-red-500">B</span>lack<span className="bg-stone-100 text-black px-1 mx-1 transform rotate-3 inline-block">M</span>ail
+                            </h1>
+                        </div>
+                        
+                        <div className="flex gap-2">
+                            <button 
+                                onClick={handleRandomize}
+                                className="flex items-center gap-2 px-4 py-2 bg-stone-800 hover:bg-stone-700 text-stone-200 rounded font-bold uppercase text-sm tracking-wide transition-colors border border-stone-600"
+                            >
+                                <RefreshIcon /> Remix
+                            </button>
+                            <button 
+                                onClick={handleDownload}
+                                disabled={isCapturing}
+                                className="flex items-center gap-2 px-4 py-2 bg-red-700 hover:bg-red-600 text-white rounded font-bold uppercase text-sm tracking-wide transition-colors shadow-red-900/50 shadow-lg"
+                            >
+                                {isCapturing ? <span className="animate-pulse">Saving...</span> : <><SaveIcon /> Save Image</>}
+                            </button>
+                        </div>
+                    </header>
+
+                    <main className="w-full max-w-5xl flex flex-col gap-6">
+                        
+                        <div className="relative group">
+                            <div 
+                                ref={captureRef}
+                                className="min-h-[400px] bg-stone-800 rounded-lg border-4 border-stone-700 shadow-2xl p-8 md:p-12 flex flex-wrap content-start items-center justify-center gap-2 overflow-hidden relative"
+                                style={{
+                                    backgroundImage: `radial-gradient(circle at center, #292524 0%, #1c1917 100%)`
+                                }}
+                            >
+                                <div className="absolute inset-0 opacity-20 pointer-events-none" style={{ filter: 'contrast(150%) brightness(100%)', backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.5'/%3E%3C/svg%3E")` }}></div>
+                                
+                                {text.length === 0 && (
+                                    <div className="text-stone-600 text-2xl font-bold uppercase tracking-widest opacity-40 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none">
+                                        Start typing below...
+                                    </div>
+                                )}
+
+                                {text.split('').map((char, idx) => (
+                                    <Letter 
+                                        key={`${idx}-${letterStyles[idx]?.id || 'initial'}`} 
+                                        char={char} 
+                                        styleData={letterStyles[idx] || generateLetterStyle()} 
+                                    />
+                                ))}
+
+                                <div className="absolute bottom-4 right-4 opacity-20 rotate-[-15deg] pointer-events-none">
+                                    <div className="border-4 border-red-500 w-32 h-12 flex items-center justify-center">
+                                        <span className="text-red-500 font-black text-xl uppercase">TOP SECRET</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-stone-900 border-t border-stone-800 pt-6">
+                            <div className="relative">
+                                <textarea
+                                    value={text}
+                                    onChange={(e) => setText(e.target.value)}
+                                    placeholder="Enter your message here..."
+                                    className="w-full h-32 bg-black/30 border-2 border-stone-700 rounded-lg p-5 text-xl text-stone-300 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-600 transition-all font-mono resize-none shadow-inner"
+                                />
+                                <div className="absolute bottom-4 right-4 text-xs text-stone-500 font-mono">
+                                    {text.length} CHARS
+                                </div>
+                                
+                                <button 
+                                    onClick={() => setText('')}
+                                    className="absolute top-4 right-4 text-stone-500 hover:text-red-400 transition-colors"
+                                    title="Clear Text"
+                                >
+                                    <div className="w-5 h-5"><EraserIcon /></div>
+                                </button>
+                            </div>
+                            
+                            <div className="mt-4 flex items-center gap-2 text-stone-500 text-sm">
+                                <TypeIcon />
+                                <span>Pro Tip: Try using uppercase for more impact. Hitting "Remix" creates a totally new visual seed.</span>
+                            </div>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
